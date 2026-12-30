@@ -1,0 +1,459 @@
+﻿<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Tahoma', 'Segoe UI', sans-serif; user-select: none; }
+    body {
+      height: 100vh; overflow: hidden; display: flex; flex-direction: column; position: relative;
+      background:
+        radial-gradient(ellipse 130% 55% at 25% 102%, #4ea822 0%, #3b8d14 60%, transparent 61%),
+        radial-gradient(ellipse 140% 50% at 80% 104%, #65c232 0%, #489e1b 65%, transparent 66%),
+        linear-gradient(180deg, #1d5ec4 0%, #5698eb 48%, #a6ccf7 72%, #3b8d14 73%);
+    }
+    #desktop { flex: 1; position: relative; padding: 18px; }
+    .icons { display: flex; flex-direction: column; gap: 18px; width: 76px; }
+    .d-icon {
+      display: flex; flex-direction: column; align-items: center; text-align: center;
+      color: #fff; font-size: 11px; text-shadow: 1px 1px 2px #000; cursor: pointer; padding: 4px; border-radius: 4px;
+    }
+    .d-icon:hover { background: rgba(11, 97, 255, 0.35); outline: 1px dotted #fff; }
+    .d-icon span { font-size: 30px; margin-bottom: 3px; }
+
+    /* Draggable XP Window */
+    .xp-win {
+      position: absolute; background: #ece9d8; border: 3px solid #0054e3; border-radius: 8px 8px 0 0;
+      box-shadow: 4px 6px 16px rgba(0,0,0,0.45); display: flex; flex-direction: column; overflow: hidden;
+    }
+    .xp-bar {
+      background: linear-gradient(180deg, #0997ff 0%, #0053ee 8%, #0050ee 40%, #06f 88%, #003dd7 100%);
+      color: #fff; padding: 5px 8px; font-size: 12px; font-weight: 700;
+      display: flex; justify-content: space-between; align-items: center; cursor: grab;
+    }
+    .xp-bar:active { cursor: grabbing; }
+    .xp-close {
+      background: linear-gradient(180deg, #f3765b 0%, #d83a1e 100%); color: #fff;
+      border: 1px solid #fff; border-radius: 3px; width: 18px; height: 18px;
+      font-size: 10px; font-weight: 700; line-height: 15px; text-align: center; cursor: pointer;
+    }
+    .xp-content { flex: 1; padding: 10px; font-size: 12px; color: #111; }
+
+    /* Working Start Menu */
+    #start-menu {
+      position: absolute; bottom: 30px; left: 0; width: 320px; background: #fff;
+      border: 2px solid #0054e3; border-radius: 8px 8px 0 0; box-shadow: 4px -4px 16px rgba(0,0,0,0.45);
+      display: none; flex-direction: column; z-index: 900; overflow: hidden;
+    }
+    #start-menu.open { display: flex; }
+    .sm-header {
+      background: linear-gradient(180deg, #1665d8 0%, #3b82f6 100%); color: #fff;
+      padding: 10px 12px; font-weight: 700; font-size: 14px; display: flex; align-items: center; gap: 10px;
+    }
+    .sm-avatar { width: 34px; height: 34px; background: #fef08a; border: 2px solid #fff; border-radius: 5px; display: flex; align-items: center; justify-content: center; font-size: 20px; }
+    .sm-body { display: flex; height: 240px; }
+    .sm-left { flex: 1; background: #fff; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+    .sm-right { width: 130px; background: #d3e5fa; border-left: 1px solid #95bdee; padding: 8px; display: flex; flex-direction: column; gap: 8px; font-size: 11px; color: #001c66; font-weight: 700; }
+    .sm-item { display: flex; align-items: center; gap: 8px; padding: 6px; border-radius: 4px; cursor: pointer; font-size: 12px; font-weight: 700; color: #111; }
+    .sm-item:hover { background: #2f71cd; color: #fff; }
+    .sm-footer { background: linear-gradient(180deg, #3b82f6 0%, #1d4ed8 100%); padding: 6px 12px; display: flex; justify-content: flex-end; }
+    .logoff-btn { color: #fff; font-size: 11px; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 5px; }
+
+    /* Taskbar */
+    .xp-taskbar {
+      height: 30px; background: linear-gradient(180deg, #3168d5 0%, #4993e6 10%, #245edb 25%, #1941a5 100%);
+      display: flex; justify-content: space-between; align-items: center; z-index: 950; border-top: 1px solid #5998f6;
+    }
+    .start-btn {
+      height: 100%; background: linear-gradient(180deg, #3c9d3c 0%, #52b848 15%, #388e3c 85%, #236123 100%);
+      color: #fff; font-weight: 700; font-style: italic; font-size: 13px; padding: 0 16px 0 10px;
+      border-radius: 0 10px 10px 0; display: flex; align-items: center; gap: 5px; cursor: pointer;
+    }
+    .tray { height: 100%; background: #1278d2; border-left: 1px solid #09458c; color: #fff; font-size: 11px; padding: 0 12px; display: flex; align-items: center; gap: 8px; }
+    @keyframes bwFlash {
+      0%, 49% { background: #000000; color: #ffffff; border-color: #ffffff; }
+      50%, 100% { background: #ffffff; color: #000000; border-color: #000000; }
+    }
+    .final-smiley { animation: bwFlash 0.16s infinite !important; }
+  </style>
+</head>
+<body>
+  <div id="desktop">
+    <div class="icons">
+      <div class="d-icon" ondblclick="openApp('computer')"><span>💻</span>My Computer</div><div class="d-icon" ondblclick="openApp('ie')"><span>🌐</span>Internet</div>
+      <div class="d-icon" ondblclick="openApp('paint')"><span>🎨</span>XP Paint</div>
+      <div class="d-icon" ondblclick="openApp('notepad')"><span>📝</span>Notepad</div>
+      <div class="d-icon" ondblclick="openApp('calc')"><span>🧮</span>Calculator</div>
+      <div class="d-icon" ondblclick="openApp('bin')"><span>🗑️</span>Recycle Bin</div>
+    </div>
+  </div>
+
+  <div id="start-menu">
+    <div class="sm-header"><div class="sm-avatar">⚽</div><span>User</span></div>
+    <div class="sm-body">
+      <div class="sm-left">
+        <div class="sm-item" onclick="openApp('ie'); toggleStart()">🌐 Internet Explorer</div><div class="sm-item" onclick="openApp('paint'); toggleStart()">🎨 Paint</div>
+        <div class="sm-item" onclick="openApp('notepad'); toggleStart()">📝 Notepad</div>
+        <div class="sm-item" onclick="openApp('calc'); toggleStart()">🧮 Calculator</div>
+        <div class="sm-item" onclick="openApp('computer'); toggleStart()">💻 My Computer</div>
+      </div>
+      <div class="sm-right">
+        <div style="cursor:pointer;" onclick="openApp('computer'); toggleStart()">📁 My Documents</div>
+        <div style="cursor:pointer;" onclick="openApp('computer'); toggleStart()">🖼️ My Pictures</div>
+        <div style="cursor:pointer;" onclick="openApp('computer'); toggleStart()">🎵 My Music</div>
+      </div>
+    </div>
+    <div class="sm-footer"><div class="logoff-btn" onclick="window.close()">🔴 Turn Off Computer</div></div>
+  </div>
+
+  <div class="xp-taskbar">
+    <div class="start-btn" id="start-btn">🪟 start</div>
+    <div class="tray"><span>🔊</span><span>🛡️</span><span id="xp-clock">1:18 PM</span></div>
+  </div>
+      <script>
+    const desktop = document.getElementById('desktop');
+    const startMenu = document.getElementById('start-menu');
+    let zTop = 20, winOffset = 0;
+
+    function toggleStart() { startMenu.classList.toggle('open'); }
+    document.getElementById('start-btn').addEventListener('click', (e) => { e.stopPropagation(); toggleStart(); });
+    desktop.addEventListener('mousedown', () => startMenu.classList.remove('open'));
+
+    function updateClock() {
+      const now = new Date();
+      document.getElementById('xp-clock').textContent = now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    }
+    updateClock(); setInterval(updateClock, 10000);
+
+    function makeDraggable(win, bar) {
+      let dragging = false, ox = 0, oy = 0;
+      bar.addEventListener('mousedown', (e) => {
+        dragging = true; zTop++; win.style.zIndex = zTop;
+        ox = e.clientX - win.offsetLeft; oy = e.clientY - win.offsetTop;
+      });
+      window.addEventListener('mousemove', (e) => {
+        if (!dragging) return;
+        win.style.left = Math.max(0, e.clientX - ox) + 'px';
+        win.style.top = Math.max(0, e.clientY - oy) + 'px';
+      });
+      window.addEventListener('mouseup', () => dragging = false);
+    }
+
+    const randomFiles = [
+      { name: 'secret_notes.txt', icon: '📄', text: 'Top Secret XP Cheat Codes:\n1. Press F11 for Full Screen!\n2. Click the free banana offer for a surprise!' },
+      { name: 'homework_2003.doc', icon: '📘', text: 'Geography Report: Mount Gambier Blue Lake turns bright blue every summer!' },
+      { name: 'cool_song.mp3', icon: '🎵', text: '♪ Now playing: Classic Windows XP Startup Sound (Remix).mp3 ♪' },
+      { name: 'mystery_map.txt', icon: '🗺️', text: 'X marks the spot -> C:\\WINDOWS\\System32\\banana_vault' }
+    ];
+
+    function startMeltEffect() {
+      const cvs = document.createElement('canvas');
+      cvs.width = window.innerWidth;
+      cvs.height = window.innerHeight;
+      cvs.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:25;';
+      document.body.appendChild(cvs);
+      const ctx = cvs.getContext('2d');
+
+      // Paint a crisp snapshot of the XP Bliss sky & green hills onto the melt canvas
+      const sky = ctx.createLinearGradient(0, 0, 0, cvs.height * 0.74);
+      sky.addColorStop(0, '#1d5ec4'); sky.addColorStop(0.65, '#5698eb'); sky.addColorStop(1, '#a6ccf7');
+      ctx.fillStyle = sky; ctx.fillRect(0, 0, cvs.width, cvs.height);
+      ctx.fillStyle = '#3b8d14'; ctx.fillRect(0, cvs.height * 0.72, cvs.width, cvs.height * 0.28);
+      ctx.fillStyle = '#4ea822';
+      ctx.beginPath(); ctx.ellipse(cvs.width * 0.28, cvs.height * 0.96, cvs.width * 0.65, cvs.height * 0.26, 0, 0, Math.PI * 2); ctx.fill();
+
+      const sliceW = 14;
+      const cols = Math.ceil(cvs.width / sliceW);
+      const speeds = Array.from({ length: cols }, () => 2 + Math.random() * 6);
+
+      const meltTimer = setInterval(() => {
+        if (!cvs.isConnected) return clearInterval(meltTimer);
+        for (let i = 0; i < cols; i++) {
+          const x = i * sliceW;
+          const dy = speeds[i];
+          ctx.drawImage(cvs, x, 0, sliceW, cvs.height - dy, x, dy, sliceW, cvs.height - dy);
+        }
+      }, 30);
+    }
+
+    function triggerBananaParty() {
+      startMeltEffect();
+      const audio = new (window.AudioContext || window.webkitAudioContext)();
+      const alerts = [
+        { bar: 'Alert.exe', top: 'YOU ARE AN IDIOT!', sub: '☺ HAHAHAHAHA! ☺' },
+        { bar: 'System32.dll', top: '⚠️ ILLEGAL OPERATION', sub: 'Error 0x004F: Too much swag' },
+        { bar: 'Explorer.exe', top: 'CRITICAL WARNING!', sub: 'Try clicking X before it is too late!' },
+        { bar: 'Kernel.sys', top: '404 NOT FOUND', sub: 'Where did your mouse go?' }
+      ];
+      let spawned = 0;
+
+      const spamTimer = setInterval(() => {
+        spawned++; zTop++;
+        const o = audio.createOscillator(), g = audio.createGain();
+        o.type = 'square';
+        o.frequency.setValueAtTime(spawned % 2 === 0 ? 540 : 400, audio.currentTime);
+        g.gain.setValueAtTime(0.08, audio.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + 0.1);
+        o.connect(g); g.connect(audio.destination);
+        o.start(); o.stop(audio.currentTime + 0.1);
+
+        const item = alerts[spawned % alerts.length];
+        const isBlack = spawned % 2 === 0;
+        const pop = document.createElement('div');
+        pop.className = 'xp-win chaos-pop';
+        pop.style.zIndex = zTop;
+        pop.style.width = '295px'; pop.style.height = '165px';
+        pop.style.borderColor = isBlack ? '#ffffff' : '#000000';
+        pop.style.left = Math.max(8, Math.floor(Math.random() * (desktop.clientWidth - 305))) + 'px';
+        pop.style.top = Math.max(8, Math.floor(Math.random() * (desktop.clientHeight - 175))) + 'px';
+
+        const barBg = isBlack ? '#000000' : '#dc2626';
+        const bodyBg = isBlack ? '#000000' : '#ffffff';
+        const bodyFg = isBlack ? '#ffffff' : '#000000';
+
+        pop.innerHTML = `
+          <div style="background:${barBg};color:#fff;padding:4px 9px;font-size:12px;font-weight:700;display:flex;justify-content:space-between;border-bottom:1px solid #888;">
+            <span>${item.bar}</span>
+            <span class="pop-close" style="background:#ece9d8;color:#000;border:1px outset #fff;padding:0 6px;cursor:pointer;">✕</span>
+          </div>
+          <div style="flex:1;background:${bodyBg};color:${bodyFg};display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:10px;font-weight:900;">
+            <div style="font-size:17px;">${item.top}</div>
+            <div style="font-size:13px;margin-top:6px;">${item.sub}</div>
+          </div>
+        `;
+
+        pop.querySelector('.pop-close').addEventListener('click', (e) => {
+          e.stopPropagation();
+          pop.remove();
+        });
+
+        desktop.appendChild(pop);
+
+        const activeCount = document.querySelectorAll('.chaos-pop').length;
+        if (activeCount >= 14 || spawned >= 28) {
+          clearInterval(spamTimer);
+
+          // Giant flashing black & white smiley face finale right before BSOD!
+          zTop += 50;
+          const finale = document.createElement('div');
+          finale.className = 'xp-win final-smiley';
+          finale.style.cssText = `position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:480px;height:320px;z-index:${zTop};border-width:4px;box-shadow:0 0 40px rgba(0,0,0,0.9);`;
+          finale.innerHTML = `
+            <div style="background:#000;color:#fff;padding:5px 10px;font-size:13px;font-weight:700;display:flex;justify-content:space-between;border-bottom:2px solid #fff;">
+              <span>FINAL_SMILEY.EXE</span><span>☺</span>
+            </div>
+            <div class="final-smiley" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:14px;font-weight:900;">
+              <div style="font-size:105px;line-height:1;">☺</div>
+              <div style="font-size:24px;margin-top:8px;letter-spacing:1px;">YOU ARE AN IDIOT!</div>
+              <div style="font-size:16px;margin-top:4px;">HAHAHAHAHAHA!</div>
+            </div>
+          `;
+          desktop.appendChild(finale);
+
+          setTimeout(showOverloadScreen, 1300);
+        }
+      }, 380);
+    }
+    function showOverloadScreen() {
+      const bsod = document.createElement('div');
+      bsod.style.cssText = 'position:fixed;inset:0;background:#0000aa;color:#ffffff;font-family:"Lucida Console",Consolas,"Courier New",monospace;padding:36px 42px;z-index:9999;display:flex;flex-direction:column;justify-content:space-between;line-height:1.45;';
+      bsod.innerHTML = `
+        <div style="font-size:14px;max-width:760px;">
+          <p style="margin-bottom:18px;">A problem has been detected and Windows has been shut down to prevent damage to your virtual computer.</p>
+          <p style="margin-bottom:18px;">CRITICAL_PROCESS_DIED_LAUGHING</p>
+          <p style="margin-bottom:18px;">If this is the first time you've seen this Stop error screen, restart your virtual simulator. If this screen appears again, follow these steps:</p>
+          <p style="margin-bottom:18px;">Check to make sure any shady 2003 internet links are properly closed. If this is a new installation, ask your system administrator for any Windows XP updates you might need.</p>
+          <p style="margin-bottom:18px;">Technical information:</p>
+          <p style="margin-bottom:18px;">*** STOP: 0x000000FE (0x00000008, 0x00000006, 0x00000009, 0x847075CC)</p>
+          <p>*** xpchaos.sys - Address F86B5A89 base at F86B5000, DateStamp 3dd9919eb</p>
+        </div>
+        <div style="display:flex;justify-content:flex-end;">
+          <button id="restart-sim-btn" style="background:#c0c0c0;color:#000;border:2px outset #fff;padding:3px 9px;font-family:Tahoma,sans-serif;font-size:11px;font-weight:700;cursor:pointer;">Restart Sim</button>
+        </div>
+      `;
+      document.body.appendChild(bsod);
+      document.getElementById('restart-sim-btn').addEventListener('click', () => location.reload());
+    }
+    function openApp(type, extraData) {
+      zTop++; winOffset = (winOffset + 26) % 130;
+      const win = document.createElement('div');
+      win.className = 'xp-win'; win.style.zIndex = zTop;
+      win.style.left = (140 + winOffset) + 'px'; win.style.top = (50 + winOffset) + 'px';
+
+      let title = 'Window', w = 380, h = 280, html = '';
+      if (type === 'notepad') {
+        title = extraData ? `${extraData.name} - Notepad` : 'Untitled - Notepad';
+        w = 400; h = 280;
+        html = `<textarea style="width:100%;height:100%;border:1px inset #fff;padding:6px;font-family:Consolas,monospace;font-size:12px;resize:none;outline:none;">${extraData ? extraData.text : ''}</textarea>`;
+      } else if (type === 'paint') {
+        title = 'untitled - Paint'; w = 460; h = 340;
+        html = `<div style="display:flex;flex-direction:column;height:100%;gap:6px;"><div style="display:flex;gap:6px;align-items:center;"><input type="color" id="p-col" value="#0000ff" style="width:28px;height:22px;border:none;"><button id="p-clr" style="padding:2px 8px;font-size:11px;">Clear</button></div><canvas id="p-cvs" width="430" height="260" style="background:#fff;border:1px inset #888;cursor:crosshair;"></canvas></div>`;
+      } else if (type === 'calc') {
+        title = 'Calculator'; w = 240; h = 270;
+        html = `<div style="display:flex;flex-direction:column;gap:8px;height:100%;"><input id="c-disp" readonly value="0" style="width:100%;text-align:right;padding:5px;font-family:Consolas,monospace;font-size:15px;background:#fff;border:1px inset #888;"><div id="c-grid" style="display:grid;grid-template-columns:repeat(4,1fr);gap:5px;flex:1;"></div></div>`;
+      } else if (type === 'computer') {
+        title = 'My Computer - Local Disk (C:)'; w = 460; h = 290;
+        html = `<div style="background:#fff;border:1px inset #888;height:100%;padding:12px;display:flex;flex-wrap:wrap;gap:18px;align-content:flex-start;" id="file-grid"></div>`;
+      } else if (type === 'ie') {
+        title = 'MSN.com - Microsoft Internet Explorer';
+        w = 540; h = 380;
+        html = `<div style="display:flex;flex-direction:column;height:100%;gap:6px;">
+          <div style="background:#ece9d8;border:1px solid #888;padding:4px 6px;font-size:11px;display:flex;gap:5px;align-items:center;">
+            <button id="ie-home" style="padding:1px 6px;font-size:11px;cursor:pointer;">🏠 Home</button>
+            <b>Address:</b>
+            <input id="ie-url" value="http://msn.com" style="flex:1;padding:2px 5px;background:#fff;border:1px inset #888;font-size:11px;">
+            <button id="ie-go" style="padding:1px 8px;font-size:11px;font-weight:700;cursor:pointer;">Go</button>
+          </div>
+          <div id="ie-view" style="flex:1;background:#fff;border:2px inset #888;padding:14px;overflow-y:auto;"></div>
+        </div>`;
+      } else if (type === 'ie_banana') {
+        title = 'Download a Banana for Free! - Microsoft Internet Explorer'; w = 480; h = 340;
+        html = `<div style="display:flex;flex-direction:column;height:100%;gap:6px;"><div style="background:#ece9d8;border:1px solid #888;padding:4px 6px;font-size:11px;display:flex;gap:6px;align-items:center;"><b>Address:</b><input readonly value="http://free-banana-download-2003.net" style="flex:1;padding:2px 5px;background:#fff;border:1px inset #888;font-size:11px;"></div><div style="flex:1;background:linear-gradient(180deg,#fef08a,#fde047);border:2px inset #888;padding:14px;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;"><div style="font-size:48px;">🍌</div><h2 style="color:#854d0e;font-size:16px;">CONGRATULATIONS! YOU WON A FREE DIGITAL BANANA!</h2><p style="font-size:11px;color:#713f12;">100% Pure Potassium. Totally Legit 2003 Offer!</p><button id="dl-banana-btn" style="background:#22c55e;color:#fff;border:2px outset #fff;padding:7px 18px;font-weight:700;cursor:pointer;font-size:12px;">⬇️ DOWNLOAD BANANA.EXE NOW</button></div></div>`;
+      } else {
+        title = 'Recycle Bin'; w = 340; h = 220;
+        html = `<div style="background:#fff;border:1px inset #888;height:100%;padding:12px;color:#555;">Recycle Bin is empty.</div>`;
+      }
+
+      win.style.width = w + 'px'; win.style.height = h + 'px';
+      win.innerHTML = `<div class="xp-bar"><span>${title}</span><div class="xp-close">✕</div></div><div class="xp-content">${html}</div>`;
+      win.querySelector('.xp-close').addEventListener('click', () => win.remove());
+      win.addEventListener('mousedown', () => { zTop++; win.style.zIndex = zTop; });
+      makeDraggable(win, win.querySelector('.xp-bar'));
+      desktop.appendChild(win);
+
+      if (type === 'ie') {
+        const view = win.querySelector('#ie-view');
+        const urlBar = win.querySelector('#ie-url');
+        const renderPage = (page) => {
+          if (page === 'banana') {
+            urlBar.value = 'http://free-banana-download-2003.net';
+            view.innerHTML = `<div style="height:100%;background:linear-gradient(180deg,#fef08a,#fde047);padding:14px;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;">
+              <div style="font-size:48px;">🍌</div>
+              <h2 style="color:#854d0e;font-size:16px;">CONGRATULATIONS! YOU WON A FREE DIGITAL BANANA!</h2>
+              <p style="font-size:11px;color:#713f12;">100% Pure Potassium. Totally Legit 2003 Offer!</p>
+              <button id="ie-dl-btn" style="background:#22c55e;color:#fff;border:2px outset #fff;padding:7px 18px;font-weight:700;cursor:pointer;font-size:12px;">⬇️ DOWNLOAD BANANA.EXE NOW</button>
+            </div>`;
+            view.querySelector('#ie-dl-btn').addEventListener('click', () => { win.remove(); triggerBananaParty(); });
+          } else if (page === 'geo') {
+            urlBar.value = 'http://xp-world-geography.org';
+            view.innerHTML = `<h3 style="color:#003399;margin-bottom:8px;">🌍 XP World Geography Hub</h3>
+              <p style="font-size:12px;margin-bottom:8px;"><b>Did you know?</b> Australia is the only country in the world that covers an entire continent!</p>
+              <p style="font-size:12px;margin-bottom:10px;"><b>Local Spotlight:</b> Mount Gambier's famous Blue Lake turns a vivid cobalt blue every summer!</p>
+              <button id="geo-back" style="padding:3px 10px;font-size:11px;cursor:pointer;">← Back to MSN Portal</button>`;
+            view.querySelector('#geo-back').addEventListener('click', () => renderPage('home'));
+          } else {
+            urlBar.value = 'http://msn.com';
+            view.innerHTML = `
+              <div style="background:linear-gradient(90deg,#003399,#3b82f6);color:#fff;padding:8px 12px;font-weight:700;font-size:14px;margin-bottom:10px;">🦋 MSN.com — Windows XP Edition</div>
+              <p style="font-size:12px;margin-bottom:10px;">Welcome to the 2003 Web! Click a featured link below:</p>
+              <div style="display:flex;flex-direction:column;gap:8px;">
+                <a href="#" id="lnk-geo" style="color:#0033cc;font-weight:700;font-size:12px;">🌍 Explore World Geography & Australia Facts</a>
+                <a href="#" id="lnk-ban" style="color:#dc2626;font-weight:700;font-size:12px;">🍌 [AD] Download a Banana for Free! (Click Here!)</a>
+              </div>`;
+            view.querySelector('#lnk-geo').addEventListener('click', (e) => { e.preventDefault(); renderPage('geo'); });
+            view.querySelector('#lnk-ban').addEventListener('click', (e) => { e.preventDefault(); renderPage('banana'); });
+          }
+        };
+        renderPage('home');
+        win.querySelector('#ie-home').addEventListener('click', () => renderPage('home'));
+        win.querySelector('#ie-go').addEventListener('click', () => {
+          const v = urlBar.value.toLowerCase();
+          if (v.includes('banana')) renderPage('banana');
+          else if (v.includes('geo')) renderPage('geo');
+          else renderPage('home');
+        });
+      } else if (type === 'computer') {
+        const fg = win.querySelector('#file-grid');
+        randomFiles.forEach(f => {
+          const item = document.createElement('div');
+          item.style.cssText = 'width:82px;text-align:center;cursor:pointer;padding:4px;border-radius:4px;';
+          item.innerHTML = `<div style="font-size:28px;">${f.icon}</div><div style="font-size:10.5px;word-break:break-word;margin-top:2px;">${f.name}</div>`;
+          item.addEventListener('dblclick', () => openApp('notepad', f));
+          fg.appendChild(item);
+        });
+      } else if (type === 'ie') {
+        title = 'MSN.com - Microsoft Internet Explorer';
+        w = 540; h = 380;
+        html = `<div style="display:flex;flex-direction:column;height:100%;gap:6px;">
+          <div style="background:#ece9d8;border:1px solid #888;padding:4px 6px;font-size:11px;display:flex;gap:5px;align-items:center;">
+            <button id="ie-home" style="padding:1px 6px;font-size:11px;cursor:pointer;">🏠 Home</button>
+            <b>Address:</b>
+            <input id="ie-url" value="http://msn.com" style="flex:1;padding:2px 5px;background:#fff;border:1px inset #888;font-size:11px;">
+            <button id="ie-go" style="padding:1px 8px;font-size:11px;font-weight:700;cursor:pointer;">Go</button>
+          </div>
+          <div id="ie-view" style="flex:1;background:#fff;border:2px inset #888;padding:14px;overflow-y:auto;"></div>
+        </div>`;
+      } else if (type === 'ie_banana') {
+        win.querySelector('#dl-banana-btn').addEventListener('click', () => { win.remove(); triggerBananaParty(); });
+      } else if (type === 'paint') {
+        const cvs = win.querySelector('#p-cvs'), ctx = cvs.getContext('2d'), col = win.querySelector('#p-col');
+        let draw = false; ctx.lineWidth = 3; ctx.lineCap = 'round';
+        cvs.addEventListener('mousedown', (e) => { draw = true; ctx.strokeStyle = col.value; ctx.beginPath(); ctx.moveTo(e.offsetX, e.offsetY); });
+        cvs.addEventListener('mousemove', (e) => { if (draw) { ctx.lineTo(e.offsetX, e.offsetY); ctx.stroke(); } });
+        window.addEventListener('mouseup', () => draw = false);
+        win.querySelector('#p-clr').addEventListener('click', () => ctx.clearRect(0, 0, cvs.width, cvs.height));
+      } else if (type === 'calc') {
+        const disp = win.querySelector('#c-disp'), grid = win.querySelector('#c-grid');
+        ['7','8','9','/','4','5','6','*','1','2','3','-','C','0','=','+'].forEach(k => {
+          const b = document.createElement('button'); b.textContent = k; b.style.fontWeight = '700';
+          b.addEventListener('click', () => {
+            if (k === 'C') disp.value = '0';
+            else if (k === '=') { try { disp.value = Function('return ' + disp.value)(); } catch { disp.value = 'Err'; } }
+            else disp.value = disp.value === '0' ? k : disp.value + k;
+          });
+          grid.appendChild(b);
+        });
+      }
+    }
+
+    const popupMsgs = [
+      'Special 2003 Offer! Click here to Download a Banana for Free!',
+      'XP Messenger Alert: Someone sent you a free banana link!',
+      'System Notice: Your PC is eligible to Download a Banana for Free!'
+    ];
+
+    function showXpBalloon() {
+      const old = document.getElementById('xp-toast');
+      if (old) old.remove();
+      const box = document.createElement('div');
+      box.id = 'xp-toast';
+      box.style.cssText = 'position:fixed;bottom:42px;right:14px;width:255px;background:#ffffe1;color:#000;border:1px solid #000;border-radius:7px;padding:9px 22px 10px 10px;font-size:11px;box-shadow:3px 4px 8px rgba(0,0,0,0.4);z-index:980;cursor:pointer;';
+      const msg = popupMsgs[Math.floor(Math.random() * popupMsgs.length)];
+      box.innerHTML = `<div id="toast-x" style="position:absolute;top:5px;right:5px;width:14px;height:14px;background:#d83a1e;color:#fff;border-radius:2px;font-size:9px;text-align:center;line-height:14px;">✕</div><div style="font-weight:700;color:#003399;margin-bottom:4px;">🌐 Internet Explorer Notification</div><div>${msg}</div><div style="color:#0033cc;text-decoration:underline;font-weight:700;margin-top:5px;">👉 Download a Banana for Free</div>`;
+      box.querySelector('#toast-x').addEventListener('click', (e) => {
+        e.stopPropagation();
+        box.remove();
+        const spamTexts = [
+          'Hey! You cannot ignore free potassium!',
+          'Nice try clicking X! Another alert appeared!',
+          'XP Messenger: Why did you close me?!',
+          'System Warning: Dismiss button temporarily out of order!',
+          'Click the link already! Totally safe 2003 offer!'
+        ];
+        spamTexts.forEach((txt, i) => {
+          setTimeout(() => {
+            const s = document.createElement('div');
+            s.style.cssText = `position:fixed;bottom:${42 + i * 68}px;right:${14 + (i % 2) * 18}px;width:245px;background:#ffffe1;color:#000;border:1px solid #000;border-radius:7px;padding:8px 10px;font-size:11px;box-shadow:3px 4px 8px rgba(0,0,0,0.4);z-index:${985 + i};cursor:pointer;`;
+            s.innerHTML = `<div style="font-weight:700;color:#b91c1c;margin-bottom:2px;">⚠️ XP Alert #${i + 1}</div><div>${txt}</div>`;
+            s.addEventListener('click', () => { document.querySelectorAll('[id^="xp-"], div').forEach(el => { if (el.style && el.style.background === 'rgb(255, 255, 225)') el.remove(); }); openApp('ie_banana'); });
+            document.body.appendChild(s);
+          }, i * 160);
+        });
+      });
+      box.addEventListener('click', () => { box.remove(); openApp('ie_banana'); });
+      document.body.appendChild(box);
+    }
+
+    setTimeout(showXpBalloon, 10000);
+    setInterval(showXpBalloon, 60000);
+    openApp('computer');
+  </script>
+</body>
+</html>
+
+
+
+
+
+
+
+
